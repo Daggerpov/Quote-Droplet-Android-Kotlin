@@ -1,5 +1,9 @@
 package com.danielagapov.quotedroplet.ui.community
 
+import androidx.compose.runtime.key
+import com.danielagapov.quotedroplet.ui.components.EntranceState
+import com.danielagapov.quotedroplet.ui.components.staggeredEntrance
+import com.danielagapov.quotedroplet.ui.components.rememberEntrance
 import com.danielagapov.quotedroplet.ui.components.AuthorLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -83,6 +87,8 @@ fun CommunityScreen(onOpenInfo: () -> Unit, onOpenSubmissions: () -> Unit, onOpe
     val newest by vm.newest.collectAsStateWithLifecycle()
     val failed by vm.failed.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
+    // The callout and newest quotes fade in one after another when the tab opens (or the quotes arrive)
+    val entrance = rememberEntrance(hasContent = newest.isNotEmpty())
 
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Community", onOpenInfo, subtitle = "From readers")
@@ -94,17 +100,17 @@ fun CommunityScreen(onOpenInfo: () -> Unit, onOpenSubmissions: () -> Unit, onOpe
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            SubmitCallout(onOpenSubmissions)
-            NewestQuotes(newest, failed, onOpenAuthor)
+            SubmitCallout(onOpenSubmissions, Modifier.staggeredEntrance(entrance, 0))
+            NewestQuotes(newest, failed, onOpenAuthor, entrance)
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun SubmitCallout(onOpenSubmissions: () -> Unit) {
+private fun SubmitCallout(onOpenSubmissions: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    PaletteCard(padding = 20.dp) {
+    PaletteCard(padding = 20.dp, modifier = modifier) {
         Text("Know a quote that belongs here?", fontFamily = QuoteSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = palette.text)
         Text(
             "Submit it, and once it's approved it shows up for everyone, credited to you if you like.",
@@ -120,7 +126,7 @@ private fun SubmitCallout(onOpenSubmissions: () -> Unit) {
 }
 
 @Composable
-private fun NewestQuotes(quotes: List<Quote>, failed: Boolean, onOpenAuthor: (String) -> Unit) {
+private fun NewestQuotes(quotes: List<Quote>, failed: Boolean, onOpenAuthor: (String) -> Unit, entrance: EntranceState) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel("Newest quotes")
@@ -141,19 +147,24 @@ private fun NewestQuotes(quotes: List<Quote>, failed: Boolean, onOpenAuthor: (St
                 }
                 else -> quotes.forEachIndexed { index, quote ->
                     if (index > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = palette.hairline)
-                    Text(quote.text, fontFamily = QuoteSerif, fontSize = 17.sp, lineHeight = 24.sp, color = palette.text)
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        quote.approvedDate?.let {
-                            Text(
-                                "Added ${formatDate(it)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.secondaryText,
-                                maxLines = 1,
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (isAuthorValid(quote.author)) {
-                            AuthorLink(quote.author.orEmpty(), onOpenAuthor, Modifier.padding(start = 12.dp))
+                    // key: a row keeps its own entrance state when the list changes
+                    key(quote.id) {
+                        Column(Modifier.staggeredEntrance(entrance, index + 1)) {
+                            Text(quote.text, fontFamily = QuoteSerif, fontSize = 17.sp, lineHeight = 24.sp, color = palette.text)
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                quote.approvedDate?.let {
+                                    Text(
+                                        "Added ${formatDate(it)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.secondaryText,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (isAuthorValid(quote.author)) {
+                                    AuthorLink(quote.author.orEmpty(), onOpenAuthor, Modifier.padding(start = 12.dp))
+                                }
+                            }
                         }
                     }
                 }

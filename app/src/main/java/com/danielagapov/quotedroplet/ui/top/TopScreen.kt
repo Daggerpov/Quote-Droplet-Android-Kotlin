@@ -1,5 +1,7 @@
 package com.danielagapov.quotedroplet.ui.top
 
+import com.danielagapov.quotedroplet.ui.components.staggeredEntrance
+import com.danielagapov.quotedroplet.ui.components.rememberEntrance
 import com.danielagapov.quotedroplet.ui.components.AuthorLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -99,6 +101,8 @@ fun TopScreen(onOpenInfo: () -> Unit, onOpenAuthor: (String) -> Unit) {
     val loading by vm.loading.collectAsStateWithLifecycle()
     // Reload whenever the tab is shown, like the iOS app
     LaunchedEffect(Unit) { vm.load() }
+    // Rows fade in one after another when the tab opens or a category finishes loading
+    val entrance = rememberEntrance(hasContent = !loading && quotes.isNotEmpty())
 
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Top Quotes", onOpenInfo, subtitle = "Most liked")
@@ -118,7 +122,12 @@ fun TopScreen(onOpenInfo: () -> Unit, onOpenAuthor: (String) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     itemsIndexed(quotes, key = { _, q -> q.id }) { index, quote ->
-                        LeaderboardRow(rank = index + 1, quote = quote, onOpenAuthor = onOpenAuthor)
+                        LeaderboardRow(
+                            rank = index + 1,
+                            quote = quote,
+                            onOpenAuthor = onOpenAuthor,
+                            modifier = Modifier.staggeredEntrance(entrance, index),
+                        )
                     }
                 }
             }
@@ -127,7 +136,7 @@ fun TopScreen(onOpenInfo: () -> Unit, onOpenAuthor: (String) -> Unit) {
 }
 
 @Composable
-private fun LeaderboardRow(rank: Int, quote: Quote, onOpenAuthor: (String) -> Unit) {
+private fun LeaderboardRow(rank: Int, quote: Quote, onOpenAuthor: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -137,7 +146,7 @@ private fun LeaderboardRow(rank: Int, quote: Quote, onOpenAuthor: (String) -> Un
     val liked = quote.id in likedIds
 
     val podium = rank <= 3
-    PaletteCard(padding = 16.dp) {
+    PaletteCard(padding = 16.dp, modifier = modifier) {
         Row(Modifier.fillMaxWidth()) {
             Box(
                 Modifier
