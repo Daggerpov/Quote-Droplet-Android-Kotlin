@@ -1,5 +1,8 @@
 package com.danielagapov.quotedroplet.ui.droplets
 
+import com.danielagapov.quotedroplet.ui.components.staggeredEntrance
+import com.danielagapov.quotedroplet.ui.components.rememberEntrance
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,6 +180,8 @@ private fun FeedPage(vm: DropletsViewModel, onOpenAuthor: (String) -> Unit) {
     val loading by vm.loading.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val stalled by vm.stalled.collectAsStateWithLifecycle()
+    // Cards fade in one after another when the page opens (or the feed first loads)
+    val entrance = rememberEntrance(hasContent = quotes.isNotEmpty())
 
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -192,8 +197,8 @@ private fun FeedPage(vm: DropletsViewModel, onOpenAuthor: (String) -> Unit) {
                     }
                 }
             }
-            items(quotes, key = { it.id }) { quote ->
-                QuoteCard(quote, onAuthorClick = onOpenAuthor)
+            itemsIndexed(quotes, key = { _, quote -> quote.id }) { index, quote ->
+                QuoteCard(quote, onAuthorClick = onOpenAuthor, modifier = Modifier.staggeredEntrance(entrance, index))
             }
             if (quotes.isNotEmpty()) {
                 item(key = "footer") {
@@ -222,6 +227,7 @@ private fun SavedPage(vm: DropletsViewModel, onOpenAuthor: (String) -> Unit) {
     val bookmarks by container.localQuotes.bookmarks.collectAsStateWithLifecycle()
     val quotes = remember(bookmarks) { bookmarks.asReversed() }
     LaunchedEffect(Unit) { vm.refreshCounts(quotes) }
+    val entrance = rememberEntrance()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -235,11 +241,12 @@ private fun SavedPage(vm: DropletsViewModel, onOpenAuthor: (String) -> Unit) {
                     Icons.Filled.BookmarkBorder,
                     "Nothing saved yet",
                     "Tap the bookmark on any quote in your feed to keep it here.",
+                    modifier = Modifier.staggeredEntrance(entrance, 0),
                 )
             }
         }
-        items(quotes, key = { it.id }) { quote ->
-            QuoteCard(quote, onAuthorClick = onOpenAuthor)
+        itemsIndexed(quotes, key = { _, quote -> quote.id }) { index, quote ->
+            QuoteCard(quote, onAuthorClick = onOpenAuthor, modifier = Modifier.staggeredEntrance(entrance, index))
         }
     }
 }
@@ -256,6 +263,7 @@ private fun CustomPage() {
     val quotes = remember(customs) { customs.asReversed() }
     var editor by remember { mutableStateOf<CustomEditorTarget?>(null) }
     var toDelete by remember { mutableStateOf<Quote?>(null) }
+    val entrance = rememberEntrance()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -301,15 +309,16 @@ private fun CustomPage() {
                     Icons.Outlined.FormatQuote,
                     "Your own quotes",
                     "Add quotes you wrote, heard from someone, or can't find in the app. They stay on this device, and your widget and notifications can show them.",
-                    modifier = Modifier.padding(top = 0.dp),
+                    modifier = Modifier.padding(top = 0.dp).staggeredEntrance(entrance, 0),
                 )
             }
         }
-        items(quotes, key = { it.id }) { quote ->
+        itemsIndexed(quotes, key = { _, quote -> quote.id }) { index, quote ->
             QuoteCard(
                 quote,
                 onEdit = { editor = CustomEditorTarget(quote) },
                 onDelete = { toDelete = quote },
+                modifier = Modifier.staggeredEntrance(entrance, index),
             )
         }
     }

@@ -1,5 +1,8 @@
 package com.danielagapov.quotedroplet.ui.search
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.danielagapov.quotedroplet.ui.components.staggeredEntrance
+import com.danielagapov.quotedroplet.ui.components.rememberEntrance
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -132,6 +135,8 @@ fun SearchScreen(onOpenInfo: () -> Unit, onOpenAuthor: (String) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
+    // Results fade in one after another when they arrive
+    val entrance = rememberEntrance(hasContent = !state.results.isNullOrEmpty())
 
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Search", onOpenInfo, subtitle = "Find a quote")
@@ -184,8 +189,13 @@ fun SearchScreen(onOpenInfo: () -> Unit, onOpenAuthor: (String) -> Unit) {
                 state.failed -> item { MessageText("Couldn't search right now. Check your connection and try again.") }
                 results == null -> item { LoadingIndicator() }
                 results.isEmpty() && !state.loading -> item { MessageText("No quotes match “${query.trim()}”.") }
-                else -> items(results, key = { it.id }) { quote ->
-                    QuoteCard(quote, highlight = query, onAuthorClick = onOpenAuthor)
+                else -> itemsIndexed(results, key = { _, quote -> quote.id }) { index, quote ->
+                    QuoteCard(
+                        quote,
+                        highlight = query,
+                        onAuthorClick = onOpenAuthor,
+                        modifier = Modifier.staggeredEntrance(entrance, index),
+                    )
                 }
             }
         }

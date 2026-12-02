@@ -1,11 +1,16 @@
 package com.danielagapov.quotedroplet.ui
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -43,6 +48,7 @@ import com.danielagapov.quotedroplet.ui.author.AuthorScreen
 import com.danielagapov.quotedroplet.ui.community.CommunityScreen
 import com.danielagapov.quotedroplet.ui.community.SubmissionsScreen
 import com.danielagapov.quotedroplet.ui.components.ScreenBackground
+import com.danielagapov.quotedroplet.ui.components.rememberReduceMotion
 import com.danielagapov.quotedroplet.ui.droplets.DropletsScreen
 import com.danielagapov.quotedroplet.ui.info.InfoScreen
 import com.danielagapov.quotedroplet.ui.search.SearchScreen
@@ -108,6 +114,7 @@ private fun HomeScreen(
         if (openDropletsPage != null) tab = HomeTab.Droplets
     }
     val tabStates = rememberSaveableStateHolder()
+    val reduceMotion = rememberReduceMotion()
 
     ScreenBackground {
         Scaffold(
@@ -132,9 +139,25 @@ private fun HomeScreen(
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                tabStates.SaveableStateProvider(tab.name) {
-                    when (tab) {
+            // Switching tabs: the old screen fades out quickly and the new one fades in while sliding a
+            // little from the side of the tab you picked, like turning a page. Same as the iOS app.
+            AnimatedContent(
+                targetState = tab,
+                modifier = Modifier.fillMaxSize().padding(padding),
+                transitionSpec = {
+                    if (reduceMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(240, delayMillis = 60)) +
+                            slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { width -> direction * width / 10 }) togetherWith
+                            fadeOut(tween(100))
+                    }
+                },
+                label = "Home tab",
+            ) { shownTab ->
+                tabStates.SaveableStateProvider(shownTab.name) {
+                    when (shownTab) {
                         HomeTab.Droplets -> DropletsScreen(onOpenInfo = onOpenInfo, onOpenAuthor = onOpenAuthor)
                         HomeTab.Search -> SearchScreen(onOpenInfo = onOpenInfo, onOpenAuthor = onOpenAuthor)
                         HomeTab.Top -> TopScreen(onOpenInfo = onOpenInfo, onOpenAuthor = onOpenAuthor)
