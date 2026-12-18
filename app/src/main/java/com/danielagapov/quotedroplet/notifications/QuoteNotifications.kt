@@ -29,6 +29,7 @@ object QuoteNotifications {
     private const val ACTION_DAILY_QUOTE = "com.danielagapov.quotedroplet.DAILY_QUOTE"
     private const val ALARM_REQUEST_CODE = 4201
     private const val NOTIFICATION_ID = 4202
+    private const val PLACEHOLDER_ID = -1
 
     // Inexact alarms need no special permission; Android delivers them within this window
     private const val WINDOW_MILLIS = 10 * 60 * 1000L
@@ -89,13 +90,22 @@ object QuoteNotifications {
         val (title, quote) = pickQuote(context)
 
         val body = quoteWithAuthor(quote)
+        val tap = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (quote.id == PLACEHOLDER_ID) {
+            // "No saved quotes" style messages have no quote page, so they open the feed
+            tap.putExtra(MainActivity.EXTRA_DROPLETS_PAGE, 0)
+        } else {
+            // Tapping a quote opens that quote's page (same as the iOS app)
+            tap.putExtra(MainActivity.EXTRA_QUOTE_ID, quote.id)
+                .putExtra(MainActivity.EXTRA_QUOTE_TEXT, quote.text)
+                .putExtra(MainActivity.EXTRA_QUOTE_AUTHOR, quote.author)
+                .putExtra(MainActivity.EXTRA_QUOTE_CLASSIFICATION, quote.classification)
+        }
         val open = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java)
-                // Custom quotes open Droplets → Custom; others open the feed
-                .putExtra(MainActivity.EXTRA_DROPLETS_PAGE, if (quote.isCustom) 2 else 0)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            tap,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

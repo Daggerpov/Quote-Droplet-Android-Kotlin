@@ -68,6 +68,9 @@ class AppContainer(private val context: Context) {
     /** Set when the app is opened from a notification: the Droplets page to show (0 Feed, 1 Saved, 2 Custom). */
     val openDropletsPageRequests = MutableStateFlow<Int?>(null)
 
+    /** Set when a quote notification is tapped: the quote whose page to open. */
+    val openQuoteRequests = MutableStateFlow<Quote?>(null)
+
     init {
         // Keep the widget's heart in sync with likes made in the app
         localQuotes.onChanged = { appScope.launch { WidgetSync.redraw(context) } }

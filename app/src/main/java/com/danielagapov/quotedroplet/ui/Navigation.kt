@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.danielagapov.quotedroplet.AppContainer
+import com.danielagapov.quotedroplet.data.Quote
 import com.danielagapov.quotedroplet.ui.author.AuthorScreen
 import com.danielagapov.quotedroplet.ui.community.CommunityScreen
 import com.danielagapov.quotedroplet.ui.community.SubmissionsScreen
@@ -51,6 +52,7 @@ import com.danielagapov.quotedroplet.ui.components.ScreenBackground
 import com.danielagapov.quotedroplet.ui.components.rememberReduceMotion
 import com.danielagapov.quotedroplet.ui.droplets.DropletsScreen
 import com.danielagapov.quotedroplet.ui.info.InfoScreen
+import com.danielagapov.quotedroplet.ui.quote.QuoteScreen
 import com.danielagapov.quotedroplet.ui.search.SearchScreen
 import com.danielagapov.quotedroplet.ui.settings.SettingsScreen
 import com.danielagapov.quotedroplet.ui.theme.LocalPalette
@@ -61,6 +63,17 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppConta
 @Composable
 fun QuoteDropletNavHost() {
     val nav = rememberNavController()
+    val container = LocalAppContainer.current
+    val openQuote by container.openQuoteRequests.collectAsStateWithLifecycle()
+    // A tapped quote notification opens that quote's page on top of Home
+    LaunchedEffect(openQuote) {
+        val quote = openQuote ?: return@LaunchedEffect
+        container.openQuoteRequests.value = null
+        nav.navigate(
+            "quote/${quote.id}?text=${Uri.encode(quote.text)}&author=${Uri.encode(quote.author.orEmpty())}" +
+                "&classification=${Uri.encode(quote.classification.orEmpty())}",
+        ) { popUpTo("home") }
+    }
     NavHost(
         navController = nav,
         startDestination = "home",
@@ -74,6 +87,27 @@ fun QuoteDropletNavHost() {
                 onOpenInfo = { nav.navigate("info") },
                 onOpenAuthor = { author -> nav.navigate("author/${Uri.encode(author)}") },
                 onOpenSubmissions = { nav.navigate("submissions") },
+            )
+        }
+        composable(
+            route = "quote/{id}?text={text}&author={author}&classification={classification}",
+            arguments = listOf(
+                navArgument("id") { type = NavType.IntType },
+                navArgument("text") { type = NavType.StringType; defaultValue = "" },
+                navArgument("author") { type = NavType.StringType; defaultValue = "" },
+                navArgument("classification") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            val args = entry.arguments
+            QuoteScreen(
+                quote = Quote(
+                    id = args?.getInt("id") ?: 0,
+                    text = args?.getString("text").orEmpty(),
+                    author = args?.getString("author")?.ifBlank { null },
+                    classification = args?.getString("classification")?.ifBlank { null },
+                ),
+                onBack = { nav.navigateUp() },
+                onOpenAuthor = { author -> nav.navigate("author/${Uri.encode(author)}") },
             )
         }
         composable("info") { InfoScreen(onBack = { nav.navigateUp() }) }
