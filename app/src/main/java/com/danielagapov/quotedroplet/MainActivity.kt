@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.danielagapov.quotedroplet.data.Quote
 import com.danielagapov.quotedroplet.notifications.QuoteNotifications
 import com.danielagapov.quotedroplet.ui.LocalAppContainer
 import com.danielagapov.quotedroplet.ui.QuoteDropletNavHost
@@ -73,6 +74,16 @@ class MainActivity : ComponentActivity() {
             appContainer.openDropletsPageRequests.value = intent.getIntExtra(EXTRA_DROPLETS_PAGE, 0)
             intent.removeExtra(EXTRA_DROPLETS_PAGE)
         }
+        val text = intent?.getStringExtra(EXTRA_QUOTE_TEXT)
+        if (intent != null && text != null) {
+            appContainer.openQuoteRequests.value = Quote(
+                id = intent.getIntExtra(EXTRA_QUOTE_ID, 0),
+                text = text,
+                author = intent.getStringExtra(EXTRA_QUOTE_AUTHOR),
+                classification = intent.getStringExtra(EXTRA_QUOTE_CLASSIFICATION),
+            )
+            listOf(EXTRA_QUOTE_ID, EXTRA_QUOTE_TEXT, EXTRA_QUOTE_AUTHOR, EXTRA_QUOTE_CLASSIFICATION).forEach(intent::removeExtra)
+        }
     }
 
     // The iOS app asks for notification permission on launch too
@@ -93,5 +104,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DROPLETS_PAGE = "droplets_page"
+        const val EXTRA_QUOTE_ID = "quote_id"
+        const val EXTRA_QUOTE_TEXT = "quote_text"
+        const val EXTRA_QUOTE_AUTHOR = "quote_author"
+        const val EXTRA_QUOTE_CLASSIFICATION = "quote_classification"
     }
 }
