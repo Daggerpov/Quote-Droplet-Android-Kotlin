@@ -59,4 +59,8 @@ interface QuoteApi {
         @Field("name") name: String,
         @Field("content") content: String,
     ): Response<ResponseBody>
+
+    /** Status of this device's feedback, newest first; the response doesn't echo the tokens (match by id). */
+    @POST("feedback/mine")
+    suspend fun myFeedback(@Body body: FeedbackTokensRequest): List<RemoteFeedbackItem>
 }

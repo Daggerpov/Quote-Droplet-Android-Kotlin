@@ -2,6 +2,8 @@ package com.danielagapov.quotedroplet
 
 import android.content.Context
 import com.danielagapov.quotedroplet.data.BundledQuotes
+import com.danielagapov.quotedroplet.data.FeedbackHistoryService
+import com.danielagapov.quotedroplet.data.FeedbackStore
 import com.danielagapov.quotedroplet.data.LocalQuotesStore
 import com.danielagapov.quotedroplet.data.Quote
 import com.danielagapov.quotedroplet.data.QuoteApi
@@ -10,6 +12,7 @@ import com.danielagapov.quotedroplet.data.QuoteRepository
 import com.danielagapov.quotedroplet.data.SettingsStore
 import com.danielagapov.quotedroplet.data.SubmitterId
 import com.danielagapov.quotedroplet.data.WidgetQuoteStore
+import com.danielagapov.quotedroplet.notifications.FeedbackNotifications
 import com.danielagapov.quotedroplet.widget.WidgetSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +28,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
 
 /** App-wide singletons (simple manual dependency injection). */
-class AppContainer(private val context: Context) {
+class AppContainer(val context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val json = Json {
@@ -59,7 +62,13 @@ class AppContainer(private val context: Context) {
     val localQuotes = LocalQuotesStore(context, json)
     val widgetQuote = WidgetQuoteStore(context, json)
     val bundledQuotes = BundledQuotes(context, json)
-    val repository = QuoteRepository(api, localQuotes, appScope)
+    val repository = QuoteRepository(api, localQuotes, appScope, json)
+    val feedbackStore = FeedbackStore.create(context, json)
+    val feedbackHistory = FeedbackHistoryService(
+        store = feedbackStore,
+        fetch = { tokens -> repository.myFeedback(tokens) },
+        announce = { content -> FeedbackNotifications.post(context, content) },
+    )
     val submitterId: String by lazy { SubmitterId.getOrCreate(context) }
 
     /** Emits once the user has had enough interactions to be asked for a Play review. */
@@ -70,6 +79,9 @@ class AppContainer(private val context: Context) {
 
     /** Set when a quote notification is tapped: the quote whose page to open. */
     val openQuoteRequests = MutableStateFlow<Quote?>(null)
+
+    /** Set when a "feedback resolved" notification is tapped: open the Your feedback screen. */
+    val openFeedbackRequests = MutableStateFlow(false)
 
     init {
         // Keep the widget's heart in sync with likes made in the app

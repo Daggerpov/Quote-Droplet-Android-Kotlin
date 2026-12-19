@@ -51,6 +51,7 @@ import com.danielagapov.quotedroplet.ui.community.SubmissionsScreen
 import com.danielagapov.quotedroplet.ui.components.ScreenBackground
 import com.danielagapov.quotedroplet.ui.components.rememberReduceMotion
 import com.danielagapov.quotedroplet.ui.droplets.DropletsScreen
+import com.danielagapov.quotedroplet.ui.feedback.FeedbackHistoryScreen
 import com.danielagapov.quotedroplet.ui.info.InfoScreen
 import com.danielagapov.quotedroplet.ui.quote.QuoteScreen
 import com.danielagapov.quotedroplet.ui.search.SearchScreen
@@ -73,6 +74,13 @@ fun QuoteDropletNavHost() {
             "quote/${quote.id}?text=${Uri.encode(quote.text)}&author=${Uri.encode(quote.author.orEmpty())}" +
                 "&classification=${Uri.encode(quote.classification.orEmpty())}",
         ) { popUpTo("home") }
+    }
+    val openFeedback by container.openFeedbackRequests.collectAsStateWithLifecycle()
+    // A tapped "feedback resolved" notification opens Your feedback on top of Home
+    LaunchedEffect(openFeedback) {
+        if (!openFeedback) return@LaunchedEffect
+        container.openFeedbackRequests.value = false
+        nav.navigate("feedback") { popUpTo("home") }
     }
     NavHost(
         navController = nav,
@@ -110,7 +118,10 @@ fun QuoteDropletNavHost() {
                 onOpenAuthor = { author -> nav.navigate("author/${Uri.encode(author)}") },
             )
         }
-        composable("info") { InfoScreen(onBack = { nav.navigateUp() }) }
+        composable("info") {
+            InfoScreen(onBack = { nav.navigateUp() }, onOpenFeedbackHistory = { nav.navigate("feedback") })
+        }
+        composable("feedback") { FeedbackHistoryScreen(onBack = { nav.navigateUp() }) }
         composable("submissions") {
             SubmissionsScreen(
                 onBack = { nav.navigateUp() },

@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
         askForNotificationPermission()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // On launch and whenever the app comes back: a feedback submission may have been resolved
+                launch { container.feedbackHistory.refresh(notify = true) }
                 container.reviewRequests.collect { askForReview() }
             }
         }
@@ -73,6 +75,11 @@ class MainActivity : ComponentActivity() {
         if (intent?.hasExtra(EXTRA_DROPLETS_PAGE) == true) {
             appContainer.openDropletsPageRequests.value = intent.getIntExtra(EXTRA_DROPLETS_PAGE, 0)
             intent.removeExtra(EXTRA_DROPLETS_PAGE)
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_FEEDBACK, false) == true) {
+            appContainer.openFeedbackRequests.value = true
+            intent.removeExtra(EXTRA_OPEN_FEEDBACK)
+            intent.removeExtra(EXTRA_FEEDBACK_ID)
         }
         val text = intent?.getStringExtra(EXTRA_QUOTE_TEXT)
         if (intent != null && text != null) {
@@ -104,6 +111,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DROPLETS_PAGE = "droplets_page"
+        const val EXTRA_OPEN_FEEDBACK = "open_feedback"
+        const val EXTRA_FEEDBACK_ID = "feedback_id"
         const val EXTRA_QUOTE_ID = "quote_id"
         const val EXTRA_QUOTE_TEXT = "quote_text"
         const val EXTRA_QUOTE_AUTHOR = "quote_author"

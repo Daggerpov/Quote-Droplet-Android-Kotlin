@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 
@@ -37,6 +38,7 @@ class QuoteRepository(
     private val api: QuoteApi,
     private val local: LocalQuotesStore,
     private val scope: CoroutineScope,
+    private val json: Json,
 ) {
     // Latest like count we know of per quote, so every screen (and the widget) shows the same number
     private val _likeCounts = MutableStateFlow<Map<Int, Int>>(emptyMap())
@@ -91,12 +93,20 @@ class QuoteRepository(
         }
     }
 
-    suspend fun sendFeedback(type: FeedbackType, message: String, email: String, appVersion: String): Boolean {
+    /** Sends feedback. Returns the backend's id and token for it, or null when it couldn't be sent. */
+    suspend fun sendFeedback(type: FeedbackType, message: String, email: String, appVersion: String): FeedbackSubmitResponse? {
         val prefix = if (type == FeedbackType.Content) "[Content] " else ""
         val content = "$prefix${message.trim()}\n\n(Sent from Quote Droplet for Android $appVersion)"
-        val response = call { api.sendFeedback(type.apiType, email.trim(), content) }.getOrNull()
-        return response?.isSuccessful == true
+        val response = call { api.sendFeedback(type.apiType, email.trim(), content) }.getOrNull() ?: return null
+        if (!response.isSuccessful) return null
+        // An unreadable body still means the feedback went through; there's just no token to track it with
+        val body = withContext(Dispatchers.IO) { runCatching { response.body()?.string() }.getOrNull() }
+        return parseFeedbackSubmitResponse(json, body)
     }
+
+    /** Status of the submissions behind these tokens (max 50), or null when the backend couldn't be reached. */
+    suspend fun myFeedback(tokens: List<String>): List<RemoteFeedbackItem>? =
+        call { api.myFeedback(FeedbackTokensRequest(tokens.take(FeedbackHistoryService.MAX_TOKENS))) }.getOrNull()
 
     /** Fetches fresh copies of these quotes in the background so their like counts are current. */
     fun refreshLikeCounts(ids: Collection<Int>) {

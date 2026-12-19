@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
@@ -74,6 +75,7 @@ import com.danielagapov.quotedroplet.AppContainer
 import com.danielagapov.quotedroplet.BuildConfig
 import com.danielagapov.quotedroplet.R
 import com.danielagapov.quotedroplet.data.FeedbackType
+import com.danielagapov.quotedroplet.notifications.FeedbackNotifications
 import com.danielagapov.quotedroplet.ui.LocalAppContainer
 import com.danielagapov.quotedroplet.ui.components.BackTopBar
 import com.danielagapov.quotedroplet.ui.components.OutlinedActionButton
@@ -96,13 +98,23 @@ class FeedbackViewModel(private val container: AppContainer) : ViewModel() {
         private set
     var resultMessage by mutableStateOf<String?>(null)
         private set
+    /** True after a successful send, so the confirmation can offer to open "Your feedback". */
+    var lastSubmissionSucceeded by mutableStateOf(false)
+        private set
 
     fun submit() {
         if (message.isBlank() || sending) return
         sending = true
+        val submittedType = type
+        val submittedText = message
         viewModelScope.launch {
-            val ok = container.repository.sendFeedback(type, message, email, BuildConfig.VERSION_NAME)
-            resultMessage = if (ok) {
+            val response = container.repository.sendFeedback(submittedType, submittedText, email, BuildConfig.VERSION_NAME)
+            lastSubmissionSucceeded = response != null
+            resultMessage = if (response != null) {
+                // Keep the token so the submission's status can be looked up later
+                if (container.feedbackStore.recordSubmission(response, submittedType.displayName, submittedText)) {
+                    FeedbackNotifications.ensureScheduled(container.context)
+                }
                 message = ""
                 email = ""
                 type = FeedbackType.General
@@ -120,7 +132,7 @@ class FeedbackViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun InfoScreen(onBack: () -> Unit) {
+fun InfoScreen(onBack: () -> Unit, onOpenFeedbackHistory: () -> Unit) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val palette = LocalPalette.current
@@ -163,6 +175,13 @@ fun InfoScreen(onBack: () -> Unit) {
                     RowDivider()
                     SettingsRow(Icons.Outlined.Feedback, "Send Feedback", subtitle = "Bugs, ideas or quote corrections", onClick = { showFeedback = true }) { Chevron() }
                     RowDivider()
+                    SettingsRow(
+                        Icons.Outlined.Inbox,
+                        "Your Feedback",
+                        subtitle = "What you've sent and what came of it",
+                        onClick = onOpenFeedbackHistory,
+                    ) { Chevron() }
+                    RowDivider()
                     SettingsRow(Icons.Outlined.Devices, "Also on iPhone & Mac", onClick = { showAppleNote = true }) { Chevron() }
                 }
                 SectionLabel("Find me online")
@@ -183,6 +202,14 @@ fun InfoScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = feedback::dismissResult,
             confirmButton = { TextButton(onClick = feedback::dismissResult) { Text("OK") } },
+            dismissButton = if (feedback.lastSubmissionSucceeded) {
+                {
+                    TextButton(onClick = {
+                        feedback.dismissResult()
+                        onOpenFeedbackHistory()
+                    }) { Text("Your Feedback") }
+                }
+            } else null,
             title = { Text("Feedback Received") },
             text = { Text(message) },
         )
